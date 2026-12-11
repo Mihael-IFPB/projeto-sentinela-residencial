@@ -1,0 +1,163 @@
+TUTORIAL - PROTOTIPO DE CONTINUIDADE RESIDENCIAL
+Mihael Reinaldo - corredores laterais e fundos
+
+OBJETIVO
+
+Este tutorial explica como iniciar e demonstrar o prototipo local. Ele usa Docker
+Compose, Mosquitto MQTT, MySQL e uma interface web. Os eventos e a queda da
+Internet sao simulados: nao ha sensores, cameras, sirene, VPN, UPS ou notificacoes
+para celular integrados.
+
+1. PRE-REQUISITOS
+
+- Windows 11 com Docker Desktop instalado e iniciado.
+- Docker Compose v2 disponivel.
+- PowerShell ou terminal do VS Code.
+- Porta 8080 livre no computador.
+
+Se o comando "docker" nao for reconhecido, feche e reabra o terminal/VS Code depois
+de instalar o Docker Desktop. Confirme com:
+
+    docker --version
+    docker compose version
+
+2. INICIAR O PROJETO
+
+No PowerShell, entre na pasta do prototipo:
+
+    cd "C:\Users\mihae\Downloads\projeto-seguranca-residencial-main1\projeto-seguranca-residencial-main\mihael"
+
+Inicie e construa os servicos:
+
+    docker compose up --build -d
+
+Confira se os servicos estao ativos:
+
+    docker compose ps
+
+Espere ate o MySQL ficar healthy e o servico app estar em execucao. Verifique a API:
+
+    Invoke-RestMethod http://localhost:8080/health
+
+O resultado esperado e:
+
+    ok
+    --
+    True
+
+3. ABRIR E USAR A INTERFACE
+
+Abra este endereco no navegador:
+
+    http://localhost:8080/
+
+O painel mostra o estado do broker MQTT, a conectividade simulada, os eventos
+recentes e a fila de avisos.
+
+Gerar uma tentativa nos fundos:
+
+- Clique em "Gerar evento suspeito".
+- O evento inclui dois sinais simulados: contato da porta e PIR dos fundos.
+- Com a conectividade disponivel, o sistema registra o evento e publica o aviso no
+  MQTT local.
+
+Gerar um evento de animal ou folhagem:
+
+- Clique em "Gerar evento de baixo risco".
+- O evento deve ser registrado como monitoramento, sem gerar aviso.
+
+Criar um evento personalizado:
+
+- Escolha a zona e a classificacao.
+- Marque um ou mais sinais.
+- Opcionalmente, escreva uma descricao. Se ficar vazia, o sistema gera uma
+  descricao automaticamente.
+- Clique em "Registrar evento".
+
+4. DEMONSTRAR A FILA DURANTE A QUEDA SIMULADA
+
+- Clique em "Simular queda da Internet". Isso muda somente o estado simulado; nao
+  desconecta a Internet real do computador.
+- Clique em "Gerar evento suspeito".
+- O evento deve aparecer no historico e o aviso deve ficar com estado "Pendente".
+- Clique em "Simular reconexao".
+- O aviso deve mudar para "Liberado", depois de ser publicado no topico MQTT local
+  casa/notificacoes/saida.
+
+"Liberado" significa que a mensagem foi publicada no broker MQTT local. Nao
+significa que um celular ou servico externo recebeu uma notificacao.
+
+5. BAIXAR O HISTORICO EM CSV
+
+- Clique em "Baixar CSV", ao lado de "Atividade recente".
+- O navegador deve baixar o arquivo eventos-seguranca.csv.
+- O arquivo contem os eventos do banco, incluindo descricao, sinais, decisao e
+  informacoes associadas a fila de avisos.
+- O CSV exporta o historico completo; a tabela do painel mostra apenas os eventos
+  recentes.
+
+6. LIMPAR O HISTORICO
+
+- Clique em "Limpar historico".
+- Leia a confirmacao. A acao apaga os eventos e avisos registrados no banco e nao
+  pode ser desfeita.
+- Confirme somente se quiser zerar os dados.
+- A interface deve mostrar os contadores em zero.
+
+A limpeza nao remove os volumes Docker nem altera a conectividade simulada. Para
+preservar dados que deseja guardar, baixe o CSV antes de limpar.
+
+7. VERIFICAR O ESTADO PELA API
+
+O estado em JSON tambem pode ser consultado em:
+
+    http://localhost:8080/api/status
+
+Este endereco apresenta eventos, conectividade simulada e notificacoes em fila.
+
+8. EXECUTAR OS ALGORITMOS PYTHON
+
+O algoritmo de entrada valida e publica um evento no topico casa/eventos. Execute
+este exemplo dentro do container da aplicacao:
+
+    docker compose exec app python algoritmo_entrada.py --zone fundos --classification suspeito --signals contato_porta pir_fundos
+
+Para registrar um evento de baixo risco:
+
+    docker compose exec app python algoritmo_entrada.py --zone jardim --classification animal_ou_folhagem --signals pir_jardim
+
+O algoritmo de saida escuta o topico casa/notificacoes/saida e mostra os avisos no
+terminal. Inicie-o antes de gerar o evento suspeito para observar a mensagem:
+
+    docker compose exec app python algoritmo_saida.py
+
+Encerre a escuta com Ctrl+C. Ambos os algoritmos usam o broker do Compose e
+trabalham com dados simulados.
+
+9. VERIFICAR OS LOGS
+
+Se algo nao funcionar, consulte os logs:
+
+    docker compose logs --tail=100 app db mosquitto
+
+10. ENCERRAR O PROJETO
+
+Para parar os servicos sem apagar os dados persistidos:
+
+    docker compose down
+
+Nao use "docker compose down -v" se quiser preservar o historico do banco e os
+dados dos volumes.
+
+11. LIMITES DA DEMONSTRACAO
+
+- Eventos e sensores sao simulados pela interface.
+- O estado da Internet e simulado por um botao; o sistema nao detecta uma falha WAN
+  real.
+- Os avisos sao publicados apenas no MQTT local; nao ha push, SMS, e-mail ou
+  chamada.
+- Nao ha gravacao de imagens ou videos.
+- Home Assistant, VPN, cameras, sensores fisicos, sirene, luz e UPS nao estao
+  integrados.
+- O teste da fila valida a logica local de MQTT e MySQL, nao a operacao de uma
+  instalacao residencial real.

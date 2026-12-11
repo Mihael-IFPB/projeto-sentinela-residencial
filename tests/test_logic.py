@@ -2,6 +2,8 @@ import unittest
 import json
 import uuid
 
+from algoritmo_entrada import build_event
+from algoritmo_saida import format_notification
 from logic import describe_event, evaluate_event, normalize_event, serialize_for_mqtt
 
 
@@ -68,6 +70,30 @@ class EventLogicTests(unittest.TestCase):
         description = describe_event("jardim", "animal_ou_folhagem", ["pir_jardim"])
         self.assertIn("animal ou folhagem", description)
         self.assertIn("sem gerar aviso", description)
+
+    def test_input_algorithm_builds_a_described_event(self):
+        event = build_event(
+            "corredor_lateral",
+            "suspeito",
+            ["pir_lateral", "contato_porta"],
+        )
+        self.assertEqual(event["zone"], "corredor_lateral")
+        self.assertIn("corredor lateral", event["description"])
+
+    def test_output_algorithm_formats_and_validates_notifications(self):
+        line = format_notification(
+            {
+                "event_id": "test-event",
+                "message": "Verifique os fundos.",
+                "simulated": True,
+            }
+        )
+        self.assertEqual(
+            line,
+            "[simulada] Verifique os fundos. (evento test-event)",
+        )
+        with self.assertRaises(ValueError):
+            format_notification({"message": "Mensagem sem ID"})
 
 
 if __name__ == "__main__":

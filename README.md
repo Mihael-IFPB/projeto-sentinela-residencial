@@ -11,6 +11,8 @@ Pacote de trabalho da equipe **Guilherme Manoel** e **Mihael Reinaldo**.
 - `../apresentacao.html` e `../demo.html`: materiais originais da equipe; a demo usa histórico do navegador e TTS, quando suportado.
 - `planta.svg`: cópia da planta esquemática compartilhada, com dispositivos, zonas, energia e rede.
 - `docker-compose.yml`, `app.py` e `logic.py`: protótipo isolado com MQTT, API local e MySQL.
+- `algoritmo_entrada.py`: valida e publica um evento simulado em `casa/eventos`.
+- `algoritmo_saida.py`: escuta `casa/notificacoes/saida` e exibe avisos no terminal.
 - `roteiro.md`: instruções de execução, demonstração offline/reconexão e testes.
 
 **Validação integrada:** em 30/11/2026, com Docker Engine 29.1.3, Compose 2.40.3, Node-RED 4.1.4, Mosquitto 2.1.2 e MySQL 8.4.13, foram executados os dois Injects do Node-RED. Os resultados apareceram no Debug e no MySQL: portão → `dissuadir_e_notificar`; animal/folhagem → `registrar_e_monitorar`, sem ação de alarme. Isso valida apenas o fluxo de eventos simulados no Compose; não valida sensores, vídeo, TTS Docker, sirene/luz físicas, notificações externas, latência ou autonomia do UPS.
@@ -82,3 +84,17 @@ Execute os testes e siga [roteiro.md](roteiro.md). O protótipo não integra câ
 **Exportação CSV adicionada e testada em 11/12/2026:** o endpoint de download retornou `text/csv` como anexo e exportou o histórico completo do MySQL, incluindo a descrição personalizada e as colunas de notificação.
 
 **Limpeza do histórico adicionada e testada em 11/12/2026:** após confirmação, foram apagados os 7 eventos de demonstração e 5 avisos; a API e o MySQL confirmaram as duas tabelas vazias, sem remover volumes.
+
+## Algoritmos Python de entrada e saída
+
+Os dois scripts podem ser executados dentro do container `app`, que já tem acesso ao broker pela rede Docker:
+
+```powershell
+docker compose exec app python algoritmo_entrada.py --zone fundos --classification suspeito --signals contato_porta pir_fundos
+docker compose exec app python algoritmo_entrada.py --zone jardim --classification animal_ou_folhagem --signals pir_jardim
+docker compose exec app python algoritmo_saida.py
+```
+
+O algoritmo de entrada publica eventos no MQTT; o serviço principal os registra no MySQL e, quando aplicável, publica um aviso de saída. Inicie `algoritmo_saida.py` antes de gerar o evento se quiser observar o aviso em tempo real. Encerre a escuta com Ctrl+C. Os eventos permanecem simulados.
+
+**Teste integrado dos algoritmos em 11/12/2026:** o algoritmo de saída recebeu no tópico MQTT o aviso correspondente ao evento publicado pelo algoritmo de entrada. O evento foi persistido no MySQL e removido após o teste, sem apagar os demais registros. Os dez testes automatizados passaram.

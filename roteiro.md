@@ -39,7 +39,7 @@ Os testes de lógica não precisam de Docker nem de dependências externas:
 python -m unittest discover -s tests -p "test_*.py"
 ```
 
-O resultado esperado é `OK`, com oito testes: validação/normalização do evento, UUID e sinais, serialização MQTT, classificação, descrições automáticas e validação de descrição personalizada.
+O resultado esperado é `OK`, com dez testes: validação/normalização do evento, UUID e sinais, serialização MQTT, classificação, descrições automáticas, validação de descrição personalizada e formatação dos algoritmos de entrada/saída.
 
 ## Demonstrar a fila offline e a reconexão
 
